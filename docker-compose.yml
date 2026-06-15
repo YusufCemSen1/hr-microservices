@@ -1,0 +1,99 @@
+services:
+
+  postgres-employee:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: employee_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    networks: [hr-network]
+    volumes: [employee-data:/var/lib/postgresql/data]
+
+  postgres-leave:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: leave_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    networks: [hr-network]
+    volumes: [leave-data:/var/lib/postgresql/data]
+
+  postgres-payroll:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: payroll_db
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+    networks: [hr-network]
+    volumes: [payroll-data:/var/lib/postgresql/data]
+
+  discovery-service:
+    build: ./discovery-service
+    ports: ["8761:8761"]
+    networks: [hr-network]
+    restart: unless-stopped
+
+  api-gateway:
+    build: ./api-gateway
+    ports: ["8080:8080"]
+    environment:
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+      JWT_SECRET: hr-microservices-super-secret-key-2024
+    depends_on: [discovery-service]
+    networks: [hr-network]
+    restart: unless-stopped
+
+  employee-service:
+    build: ./employee-service
+    ports: ["8081:8081"]
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-employee:5432/employee_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+      JWT_SECRET: hr-microservices-super-secret-key-2024
+    depends_on: [postgres-employee, discovery-service]
+    networks: [hr-network]
+    restart: unless-stopped
+
+  leave-service:
+    build: ./leave-service
+    ports: ["8082:8082"]
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-leave:5432/leave_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+      JWT_SECRET: hr-microservices-super-secret-key-2024
+    depends_on: [postgres-leave, discovery-service]
+    networks: [hr-network]
+    restart: unless-stopped
+
+  payroll-service:
+    build: ./payroll-service
+    ports: ["8083:8083"]
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres-payroll:5432/payroll_db
+      SPRING_DATASOURCE_USERNAME: postgres
+      SPRING_DATASOURCE_PASSWORD: postgres
+      EUREKA_CLIENT_SERVICEURL_DEFAULTZONE: http://discovery-service:8761/eureka/
+      JWT_SECRET: hr-microservices-super-secret-key-2024
+    depends_on: [postgres-payroll, discovery-service]
+    networks: [hr-network]
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    ports: ["3001:3000"]
+    depends_on: [api-gateway]
+    networks: [hr-network]
+    restart: unless-stopped
+
+networks:
+  hr-network:
+    driver: bridge
+
+volumes:
+  employee-data:
+  leave-data:
+  payroll-data:
